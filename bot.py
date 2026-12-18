@@ -104,7 +104,7 @@ async def on_message(message):
 
 
 def get_random_yams():
-    return random.choice(WORD_LIST)
+    return random.choice(YAMS_LIST)
 
 
 # --- Load Environment ---
