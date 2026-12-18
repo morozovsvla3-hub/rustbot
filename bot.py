@@ -16,6 +16,17 @@ intents.message_content = True
 
 client = discord.Client(intents=intents)
 
+YAMS_LIST = [
+    "Frutiger",
+    "Code",
+    "Code Rot",
+    "Code Rotted Y2K Frutiger Aero",
+    "Windows Vista",
+    "Pibby Glitch",
+    "Non-Euclidean Horror PS1 Graphics",
+    "01"
+]
+
 
 # --- Greeting / Command Handler ---
 async def send_greeting(message):
@@ -41,8 +52,10 @@ async def send_greeting(message):
             )
 
         elif command_type == "/yams":
+            number = random.randint(1, 100)
+            yams = get_random_yams()
             await message.channel.send(
-                "Oi hughie frutigero yams at 90 o'clock"
+                f"Oi hughie {yams} yams at {number} o'clock"
             )
 
 
@@ -88,6 +101,10 @@ async def on_message(message):
         return
 
     await send_greeting(message)
+
+
+def get_random_yams():
+    return random.choice(WORD_LIST)
 
 
 # --- Load Environment ---
