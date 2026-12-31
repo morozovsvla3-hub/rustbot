@@ -1,0 +1,9 @@
+discord.py[voice]>=2.7,<3.0
+aiosqlite>=0.20,<1.0
+python-dotenv>=1.0,<2.0
+davey>=0.1.4,<0.2
+# DAVE-aware voice receive fork. Keep davey <0.2 for the working outgoing music path.
+discord-ext-voice-recv @ git+https://github.com/rdphillips7/discord-ext-voice-recv.git@ddd28601fe556f585b869e215f29c8236b95f88f
+
+# Yams wake-word inference (ONNX)
+openwakeword>=0.6,<1.0

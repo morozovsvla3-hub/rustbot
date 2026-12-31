@@ -1,0 +1,19 @@
+# Secrets and local environment
+.env
+.venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# Local database and SQLite journal files
+data/*.sqlite3
+data/*.sqlite3-shm
+data/*.sqlite3-wal
+
+# Uploaded music is local runtime data, not source code
+data/music/*
+!data/music/.gitkeep
+
+# Temporary voice receive test recordings
+data/voice_test/
