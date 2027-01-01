@@ -102,6 +102,9 @@ class WakeWordService:
     def set_target_channel(self, guild_id: int, channel_id: int) -> None:
         self._target_channels[guild_id] = channel_id
 
+    def target_channel(self, guild_id: int) -> int | None:
+        return self._target_channels.get(guild_id)
+
     def clear_target_channel(self, guild_id: int) -> None:
         self._target_channels.pop(guild_id, None)
         # FIFO ordering ensures already-submitted frames are processed before

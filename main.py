@@ -16,14 +16,11 @@ from bot.config import SPEECH_MODEL_PATH, SPEECH_PRINT_TRANSCRIPTS
 from bot.music import MusicManager
 from bot.settings import SettingsRepository
 from bot.speech_recognition import SpeechRecognitionService
+from bot.voice_intents import VoiceIntents
 from bot.wake_word import WakeWordService
 
 BASE_DIR = Path(__file__).resolve().parent
 
-
-def handle_transcript(guild_id: int, user_id: int, transcript: str) -> None:
-    if SPEECH_PRINT_TRANSCRIPTS:
-        print(f"Vosk transcript: {transcript}", flush=True)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,12 +36,19 @@ class MusicBot(commands.Bot):
         self.settings: SettingsRepository | None = None
         self.music: MusicManager | None = None
         self.wake_word: WakeWordService | None = None
-        self.speech = SpeechRecognitionService(BASE_DIR / SPEECH_MODEL_PATH, handle_transcript)
+        self.voice_intents = VoiceIntents(self, BASE_DIR / "intents.json")
+        self.speech = SpeechRecognitionService(BASE_DIR / SPEECH_MODEL_PATH, self.handle_transcript)
+
+    def handle_transcript(self, guild_id: int, user_id: int, transcript: str) -> None:
+        if SPEECH_PRINT_TRANSCRIPTS:
+            print(f"Vosk transcript: {transcript}", flush=True)
+        self.voice_intents.submit(guild_id, user_id, transcript)
 
     async def setup_hook(self) -> None:
         await self.db.connect()
         self.settings = SettingsRepository(self.db)
         self.music = MusicManager(self)
+        await self.voice_intents.start()
         await self.speech.start()
         self.wake_word = WakeWordService(self, BASE_DIR / "models" / "yahms.onnx")
         if not await self.wake_word.start():
@@ -63,6 +67,7 @@ class MusicBot(commands.Bot):
         logging.info("Synced %d application commands", len(synced))
 
     async def close(self) -> None:
+        await self.voice_intents.close()
         await self.speech.close()
         if self.wake_word:
             await self.wake_word.close()

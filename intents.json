@@ -1,0 +1,34 @@
+﻿{
+  "model_path": "models/paraphrase-multilingual-MiniLM-L12-v2",
+  "similarity_threshold": 0.72,
+  "min_margin": 0.08,
+  "debug": false,
+  "intents": {
+    "pause": {
+      "enabled": true,
+      "examples": ["пауза", "поставь музыку на паузу", "приостанови воспроизведение"]
+    },
+    "resume": {
+      "enabled": true,
+      "examples": ["продолжи", "продолжи воспроизведение", "сними музыку с паузы"]
+    },
+    "skip": {
+      "enabled": true,
+      "examples": ["пропусти", "следующий трек", "переключи на следующую песню"]
+    },
+    "stop": {
+      "enabled": true,
+      "examples": ["стоп", "останови воспроизведение", "выключи музыку"]
+    },
+    "volume_up": {
+      "enabled": true,
+      "threshold": 0.78,
+      "examples": ["громче", "сделай музыку громче", "прибавь громкость"]
+    },
+    "volume_down": {
+      "enabled": true,
+      "threshold": 0.78,
+      "examples": ["тише", "сделай музыку тише", "убавь громкость"]
+    }
+  }
+}

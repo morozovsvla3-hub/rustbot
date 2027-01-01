@@ -19,14 +19,17 @@ async def interaction_has_permission(
     if guild is None or not isinstance(user, discord.Member):
         return False
 
+    return await member_has_permission(user, getattr(interaction.client, "db", None), permission)
+
+
+async def member_has_permission(user: discord.Member, db, permission: str) -> bool:
     if user.guild_permissions.administrator or user.guild_permissions.manage_guild:
         return True
 
-    db = getattr(interaction.client, "db", None)
     if db is None:
         return False
 
-    role_ids = await db.get_role_ids(guild.id, permission)
+    role_ids = await db.get_role_ids(user.guild.id, permission)
 
     if permission == "playback" and not role_ids:
         return True

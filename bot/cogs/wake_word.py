@@ -26,6 +26,9 @@ class WakeWord(commands.Cog):
         consent = self._consent.get((guild.id, user_id))
         return consent is not None and consent[0] == channel_id and (consent[1] or not recording)
 
+    def consent_record(self, guild_id: int, user_id: int) -> tuple[int, bool] | None:
+        return self._consent.get((guild_id, user_id))
+
     def _revoke(self, guild_id: int, user_id: int) -> None:
         self._consent.pop((guild_id, user_id), None)
         sink = self.active.get(guild_id)
