@@ -63,7 +63,7 @@ class MusicBot(commands.Bot):
 
 
 async def main() -> None:
-    load_dotenv(BASE_DIR / ".env")
+    load_dotenv(Path.home() / "secrets" / ".env")
     token = os.getenv("DISCORD_TOKEN")
     if not token:
         raise RuntimeError("DISCORD_TOKEN is missing. Add it to your .env file.")
