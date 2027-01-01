@@ -12,11 +12,18 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 from bot.database import Database
+from bot.config import SPEECH_MODEL_PATH, SPEECH_PRINT_TRANSCRIPTS
 from bot.music import MusicManager
 from bot.settings import SettingsRepository
+from bot.speech_recognition import SpeechRecognitionService
 from bot.wake_word import WakeWordService
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def handle_transcript(guild_id: int, user_id: int, transcript: str) -> None:
+    if SPEECH_PRINT_TRANSCRIPTS:
+        print(f"Vosk transcript: {transcript}", flush=True)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -32,11 +39,13 @@ class MusicBot(commands.Bot):
         self.settings: SettingsRepository | None = None
         self.music: MusicManager | None = None
         self.wake_word: WakeWordService | None = None
+        self.speech = SpeechRecognitionService(BASE_DIR / SPEECH_MODEL_PATH, handle_transcript)
 
     async def setup_hook(self) -> None:
         await self.db.connect()
         self.settings = SettingsRepository(self.db)
         self.music = MusicManager(self)
+        await self.speech.start()
         self.wake_word = WakeWordService(self, BASE_DIR / "models" / "yahms.onnx")
         if not await self.wake_word.start():
             logging.error("Wake-word detection is unavailable; music and voice receive remain enabled")
@@ -54,6 +63,7 @@ class MusicBot(commands.Bot):
         logging.info("Synced %d application commands", len(synced))
 
     async def close(self) -> None:
+        await self.speech.close()
         if self.wake_word:
             await self.wake_word.close()
         if self.music:

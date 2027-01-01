@@ -17,3 +17,6 @@ data/music/*
 
 # Temporary voice receive test recordings
 data/voice_test/
+
+# Downloaded Vosk speech model
+models/vosk-model-*/

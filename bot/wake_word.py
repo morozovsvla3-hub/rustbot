@@ -22,7 +22,7 @@ QUEUE_MAX_FRAMES = 96                # 7.68 seconds maximum queued audio
 STREAM_SILENCE_RESET_SECONDS = 0.8   # new speaker / long pause = new stream
 CANDIDATE_LOG_THRESHOLD = 0.05
 
-# Queue entries are (guild_id, stream_id, frame). A None frame releases a
+# A None frame releases a
 # guild's model after /wake_stop. stream_id is internal routing only; it is
 # never logged, displayed, or used to identify the person who triggered Yams.
 
@@ -42,7 +42,7 @@ class WakeWordService:
         self._models: dict[int, object] = {}
         self._spare_model = None
         self._model_class = None
-        self._queue: queue.Queue[tuple[int, object, bytes | None]] = queue.Queue(
+        self._queue: queue.Queue = queue.Queue(
             maxsize=QUEUE_MAX_FRAMES
         )
         self._worker: threading.Thread | None = None
@@ -106,12 +106,12 @@ class WakeWordService:
         self._target_channels.pop(guild_id, None)
         # FIFO ordering ensures already-submitted frames are processed before
         # the release marker. The worker then drops the model for this guild.
-        self._enqueue_control((guild_id, None, None))
+        self._enqueue_control((guild_id, None, None, 0, None))
 
-    def submit(self, guild_id: int, stream_id: object, frame: bytes) -> None:
+    def submit(self, guild_id: int, stream_id: object, frame: bytes, position: int, sink) -> None:
         if not self.ready or self._stop.is_set():
             return
-        item = (guild_id, stream_id, frame)
+        item = (guild_id, stream_id, frame, position, sink)
         try:
             self._queue.put_nowait(item)
         except queue.Full:
@@ -130,7 +130,7 @@ class WakeWordService:
                 log.warning("Yams inference overloaded | old audio frames are being dropped")
                 self._last_queue_warning = now
 
-    def _enqueue_control(self, item: tuple[int, object, bytes | None]) -> None:
+    def _enqueue_control(self, item: tuple) -> None:
         try:
             self._queue.put_nowait(item)
         except queue.Full:
@@ -172,7 +172,7 @@ class WakeWordService:
             if item is None:
                 break
 
-            guild_id, stream_id, frame = item
+            guild_id, stream_id, frame, position, sink = item
             if frame is None:
                 self._models.pop(guild_id, None)
                 active_streams.pop(guild_id, None)
@@ -180,6 +180,9 @@ class WakeWordService:
                 self._last_detection.pop(guild_id, None)
                 self._last_candidate_log.pop(guild_id, None)
                 log.info("Yams inference stream released | server=%s", guild_id)
+                continue
+
+            if not sink.is_current(stream_id):
                 continue
 
             try:
@@ -190,7 +193,7 @@ class WakeWordService:
                     model.reset()
                     active_streams[guild_id] = stream_id
 
-                samples = np.frombuffer(frame, dtype=np.int16)
+                samples = np.frombuffer(frame, dtype="<i2")
                 if samples.size != FRAME_SAMPLES:
                     log.debug(
                         "Skipping malformed Yams frame | server=%s | samples=%d",
@@ -220,13 +223,14 @@ class WakeWordService:
                     )
                     self._last_candidate_log[guild_id] = now
 
-                if score >= WAKE_THRESHOLD and cooldown_remaining <= 0.0:
+                if score >= WAKE_THRESHOLD and cooldown_remaining <= 0.0 and sink.is_current(stream_id):
                     self._last_detection[guild_id] = now
                     log.info(
                         "YAMS DETECTED | server=%s | score=%.3f",
                         guild_id,
                         score,
                     )
+                    sink.activate(stream_id, position)
                     self._schedule_notification(guild_id, score)
             except Exception:
                 log.exception("Yams inference failed | server=%s", guild_id)
@@ -256,7 +260,7 @@ class WakeWordService:
     async def close(self) -> None:
         self._stop.set()
         try:
-            self._queue.put_nowait((-1, None, None))
+            self._queue.put_nowait(None)
         except queue.Full:
             pass
         worker = self._worker

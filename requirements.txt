@@ -7,3 +7,5 @@ discord-ext-voice-recv @ git+https://github.com/rdphillips7/discord-ext-voice-re
 
 # Yams wake-word inference (ONNX)
 openwakeword>=0.6,<1.0
+
+vosk>=0.3.45,<0.4

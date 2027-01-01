@@ -69,7 +69,14 @@ class VoiceReceiveTest(commands.Cog):
             )
 
         output_dir = Path(__file__).resolve().parents[2] / "data" / "voice_test" / str(interaction.guild_id)
-        sink = PerUserWaveSink(output_dir)
+        wake_cog = self.bot.get_cog("WakeWord")
+        guild = interaction.guild
+        voice_channel_id = voice.channel.id
+        sink = PerUserWaveSink(
+            output_dir,
+            lambda user_id: wake_cog is not None
+            and wake_cog.accepts_user(guild, voice_channel_id, user_id, recording=True),
+        )
         loop = asyncio.get_running_loop()
 
         def finished(error: Exception | None) -> None:
@@ -79,7 +86,8 @@ class VoiceReceiveTest(commands.Cog):
 
         # Notify the text channel before opening the audio receive stream.
         await interaction.response.send_message(
-            f"**Voice receive test starting now.** Audio from people speaking in my voice "
+            f"**Voice receive test starting now.** Audio from people who enabled "
+            f"`record_test` with `/voice_opt_in` in my voice "
             f"channel will be recorded for up to {TEST_RECORDING_SECONDS} seconds, with a "
             f"separate WAV file per speaker. The test stops automatically. Use "
             f"`/stop_listen_test` to stop early."

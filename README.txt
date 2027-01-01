@@ -25,3 +25,32 @@ Install:
 4. Start the bot and run /wake_start as before.
 
 This patch was syntax-checked, but not live-tested against your Discord server.
+
+Local Russian voice commands with Vosk
+
+Install the Python dependencies from the project folder:
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+Download vosk-model-small-ru-0.22 from https://alphacephei.com/vosk/models
+and extract it into models/vosk-model-small-ru-0.22. The model directory
+should directly contain am, conf, and graph. Set SPEECH_MODEL_PATH in
+bot/config.py to use another extracted model. Vosk loads it during startup.
+The threshold and command timeouts are also in bot/config.py.
+
+Test in Discord:
+1. Confirm the bot console reports "Vosk ready" and "Yams ready".
+2. Join a voice channel and use /join. Have a server manager run /wake_start.
+3. Run /voice_opt_in in that voice channel. Each speaker opts in separately.
+4. Say "Yams" and immediately say a short phrase in Russian, then pause.
+   Look for "Vosk transcript:" in the console. The short audio overlap can
+   include part of the wake word. After the wake cooldown, try another phrase.
+5. Try a second speaker talking during your command. Recognition stays on
+   your Discord audio stream until completion or timeout.
+6. Run /voice_opt_out or leave the channel to end your consent. The active
+   command is discarded if you opt out or disconnect before it finishes.
+
+Recognition uses local models and does not store audio or transcripts.
+Console transcript output is enabled for testing. Disable it with
+SPEECH_PRINT_TRANSCRIPTS in bot/config.py if your console output is captured.
+The separate /listen_test diagnostic saves WAVs only for participants who
+explicitly enable record_test with /voice_opt_in.

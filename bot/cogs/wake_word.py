@@ -17,9 +17,58 @@ class WakeWord(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self.active: dict[int, WakeWordSink] = {}
+        self._consent: dict[tuple[int, int], tuple[int, bool]] = {}
+
+    def accepts_user(self, guild, channel_id: int, user_id: int, *, recording=False) -> bool:
+        voice = guild.voice_client
+        if voice is None or voice.channel is None or voice.channel.id != channel_id:
+            return False
+        consent = self._consent.get((guild.id, user_id))
+        return consent is not None and consent[0] == channel_id and (consent[1] or not recording)
+
+    def _revoke(self, guild_id: int, user_id: int) -> None:
+        self._consent.pop((guild_id, user_id), None)
+        sink = self.active.get(guild_id)
+        if sink is not None:
+            sink.revoke(user_id)
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member, before, after) -> None:
+        if before.channel == after.channel:
+            return
+        self._revoke(member.guild.id, member.id)
+        if self.bot.user is not None and member.id == self.bot.user.id:
+            sink = self.active.pop(member.guild.id, None)
+            if sink is not None:
+                sink.cleanup()
+                voice = member.guild.voice_client
+                if isinstance(voice, voice_recv.VoiceRecvClient) and voice.is_listening():
+                    voice.stop_listening()
+                self.bot.wake_word.clear_target_channel(member.guild.id)
+
+    @app_commands.command(name="voice_opt_in", description="Allow local wake-word and command recognition")
+    @app_commands.describe(record_test="Also allow the separate /listen_test command to save a diagnostic WAV")
+    async def voice_opt_in(self, interaction: discord.Interaction, record_test: bool = False) -> None:
+        member = interaction.user
+        if not isinstance(member, discord.Member) or member.voice is None or member.voice.channel is None:
+            return await interaction.response.send_message("Join a voice channel first.", ephemeral=True)
+        self._consent[(member.guild.id, member.id)] = (member.voice.channel.id, record_test)
+        detail = " You also allowed diagnostic WAV recordings." if record_test else ""
+        await interaction.response.send_message(
+            "Voice recognition is allowed until you leave this voice channel or run /voice_opt_out." + detail,
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="voice_opt_out", description="Stop processing your voice in this server")
+    async def voice_opt_out(self, interaction: discord.Interaction) -> None:
+        if interaction.guild_id is not None:
+            self._revoke(interaction.guild_id, interaction.user.id)
+        await interaction.response.send_message("Voice consent withdrawn.", ephemeral=True)
 
     async def cog_unload(self) -> None:
         for guild_id in list(self.active):
+            self.active[guild_id].cleanup()
+            self.bot.wake_word.clear_target_channel(guild_id)
             guild = self.bot.get_guild(guild_id)
             voice = guild.voice_client if guild else None
             if isinstance(voice, voice_recv.VoiceRecvClient) and voice.is_listening():
@@ -74,7 +123,12 @@ class WakeWord(commands.Cog):
                 "I can't send wake-word notifications to this channel.", ephemeral=True
             )
 
-        sink = WakeWordSink(interaction.guild_id, service)
+        guild = interaction.guild
+        voice_channel_id = voice.channel.id
+        sink = WakeWordSink(
+            interaction.guild_id, service, self.bot.speech,
+            lambda user_id: self.accepts_user(guild, voice_channel_id, user_id),
+        )
         try:
             voice.listen(sink)
         except (discord.ClientException, TypeError) as exc:
@@ -88,7 +142,8 @@ class WakeWord(commands.Cog):
         service.set_target_channel(interaction.guild_id, interaction.channel_id)
         await interaction.response.send_message(
             f"**Yams listening is on** in **{voice.channel.name}**. I'll post here when I hear the wake word. "
-            "Audio is processed locally and isn't saved. Use `/wake_stop` to turn it off."
+            "Use `/voice_opt_in` to allow local recognition of your voice. "
+            "Audio isn't saved. Use `/wake_stop` to turn listening off."
         )
         log.info("Yams wake-word listening started in guild %s", interaction.guild_id)
 
@@ -113,10 +168,9 @@ class WakeWord(commands.Cog):
             return await interaction.response.send_message(
                 "Yams listening isn't running in this server.", ephemeral=True
             )
+        sink.cleanup()
         if isinstance(voice, voice_recv.VoiceRecvClient) and voice.is_listening():
             voice.stop_listening()
-        else:
-            sink.cleanup()
         self.bot.wake_word.clear_target_channel(interaction.guild_id)
         await interaction.response.send_message("Yams listening is off.", ephemeral=True)
         log.info("Yams wake-word listening stopped in guild %s", interaction.guild_id)
